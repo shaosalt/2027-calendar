@@ -56,6 +56,7 @@ label{display:block;font-size:12px;color:var(--brown);margin:10px 0 3px}textarea
 .mdb{padding:3px 10px;font-size:12px}.mdb.on{background:var(--moss);color:#fff;border-color:var(--moss)}.sc.late{position:relative;color:#a8650f;font-weight:600}.sc.late::after{content:'';position:absolute;inset:-3px -2px;border:2px dashed #d9922e;border-radius:50%;pointer-events:none}
 .stt{width:100%;border-collapse:collapse;font-size:13px}.stt th,.stt td{border-bottom:1px solid var(--line);padding:6px;text-align:center}.stt th{color:var(--brown);font-weight:500}.stt .hi{color:#b3392f;font-weight:600}
 .dot.mk{background:#c0784a}#cd div+div{margin-top:2px}
+.chip2{flex:1;min-width:84px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg2);font-size:15px;text-align:center}@media(max-width:899px){#remain{margin-top:0!important}}
 </style></head><body>
 <div class="top"><span id="bk" class="sm" style="margin-right:auto"></span><button id="ex">匯出備份檔</button><button id="im">匯入還原</button><button id="bx">文字備份</button><input type="file" id="fi" accept=".json" hidden></div>
 <div class="wrap"><div>
@@ -63,6 +64,7 @@ label{display:block;font-size:12px;color:var(--brown);margin:10px 0 3px}textarea
 <div class="hin"><small id="place"></small><h1>2027 Calendar</h1><small id="sub">115 學年度 上學期 · 教師手帳</small><div class="cd" id="cd"></div></div></div>
 <div id="alert" class="alert" hidden></div>
 <div class="card" style="margin-top:12px"><div class="mn"><button id="pv">‹</button><h2 id="mt"></h2><button id="nx">›</button></div><div class="cal" id="cal"></div></div>
+<div id="remain" class="card" style="margin-top:12px" hidden></div>
 </div>
 <div class="card"><div class="tabs" id="tabs"></div><div id="pane"></div></div></div>
 <div id="toast"></div>
@@ -122,6 +124,12 @@ const slots0=s=>{const i=exIdx(s);if(i<0)return tms(s).map((t,k)=>({p:k+1,t}));i
 const slots=s=>slots0(s).concat(customSlots(s));
 const eff=(s,p)=>S.ov[s+'|'+p]||xe(s,p)||(out(s)||exIdx(s)>=0?null:ttOf(s).sched[pd(s).getDay()+'-'+p])||{};
 const evOn=s=>S.ev.filter(e=>e.start<=s&&s<=(e.end||e.start));
+function remainLessons(){const now=new Date(),td=ds(now),hm=p2(now.getHours())+':'+p2(now.getMinutes()),ex=S.ev.filter(e=>e.type=='段考'&&e.start>td).sort((a,b)=>a.start<b.start?-1:1)[0];if(!ex)return null;
+const C={904:{a:0,b:0},905:{a:0,b:0},906:{a:0,b:0}};
+for(let d=td;d<ex.start;d=ds(addD(pd(d),1))){const base=(isWk(d)&&!hol(d))?(exIdx(d)>=0?[]:slots(d)):customSlots(d);base.forEach(x=>{if(x.p==8)return;if(d==td&&x.t[1]<=hm)return;const e=eff(d,x.p),c=String(e.cls||'');if(!C[c]||e.tag=='公假'||e.tag=='代課'||mkWin(d,x.p))return;const sj=e.subj||'';if(sj=='英語文')C[c].a++;else if(/[臺台]灣導遊/.test(sj))C[c].b++})}
+return{ex,C,days:Math.round((pd(ex.start)-pd(td))/864e5)}}
+function renderRemain(){const el=$('#remain');if(!el)return;const r=remainLessons();if(!r){el.hidden=true;return}el.hidden=false;const esc=x=>x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+el.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:6px"><b>📊 距離「${esc(r.ex.title)}」剩餘課數</b><span class="sm">${MD(r.ex.start)}｜還有 ${r.days} 天</span></div><div class="row" style="gap:8px">${['904','905','906'].map(c=>`<div class="chip2"><b>${c}</b> （${r.C[c].a}+${r.C[c].b}）<div class="sm">共 ${r.C[c].a+r.C[c].b} 節</div></div>`).join('')}</div><div class="sm" style="margin-top:6px">（英文＋臺灣導遊）不含第 8 節、公假／代課、模擬考時段</div>`}
 function countdown(){const esc=x=>x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),mk=type=>{const ex=S.ev.filter(e=>e.type==type&&(e.end||e.start)>=today).sort((a,b)=>a.start<b.start?-1:1)[0];return !ex?(type=='段考'?'尚未設定段考日期（行事曆 → 新增「段考」）':''):ex.start<=today?`${ex.title} 進行中`:`距離「${ex.title}」還有 ${Math.round((pd(ex.start)-pd(today))/864e5)} 天`};$('#cd').innerHTML=[mk('段考'),mk('模擬考')].filter(Boolean).map(x=>`<div>${esc(x)}</div>`).join('')}
 // 月曆
 function cal(){const f=new Date(2027,vm,1);$('#mt').textContent=f.getFullYear()+' · '+(f.getMonth()+1)+' 月';let h='<div class="h"></div>'+'一二三四五六日'.split('').map(x=>`<div class="h">${x}</div>`).join('');const st=mon(f);
@@ -129,7 +137,7 @@ for(let i=0;i<42;i++){const d=addD(st,i),s=ds(d);if(i%7==0){if(i>=35&&mv(d)!=vm)
 h+=`<div class="d ${mv(d)!=vm?'off':''} ${hl||w?'hol':''} ${s==cd?'sel':''} ${s==today?'tod':''}" data-d="${s}">${d.getDate()}<i>${hl.slice(0,4)}</i>${(evOn(s).length||(S.xs[s]||[]).length||(S.xt[s]||[]).some(x=>!x.done))?`<span class="dot ${evOn(s).some(e=>e.type=='段考')?'ex':evOn(s).some(e=>e.type=='模擬考')?'mk':''}"></span>`:''}</div>`}
 $('#cal').innerHTML=h;document.querySelectorAll('.d').forEach(e=>e.onclick=()=>{cd=e.dataset.d;if(mv(pd(cd))!=vm){vm=mv(pd(cd));setHero(vm)}tab='day';render()})}
 const TABS=[['day','當日'],['week','週課表'],['stats','統計'],['setup','課表設定'],['ev','行事曆']];
-function render(){{const r=semOf(cd);$('#sub').textContent=(r?r[1]:'')+' · 教師手帳'}syncAllQC();bkTxt();cal();countdown();renderBanner();$('#tabs').innerHTML=TABS.map(([k,n])=>`<button class="${k==tab?'on':''}" data-k="${k}">${n}</button>`).join('');document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;render()});({day:dayV,week:weekV,stats:statsV,setup:setupV,ev:evV})[tab]()}
+function render(){{const r=semOf(cd);$('#sub').textContent=(r?r[1]:'')+' · 教師手帳'}syncAllQC();bkTxt();cal();countdown();renderRemain();renderBanner();$('#tabs').innerHTML=TABS.map(([k,n])=>`<button class="${k==tab?'on':''}" data-k="${k}">${n}</button>`).join('');document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;render()});({day:dayV,week:weekV,stats:statsV,setup:setupV,ev:evV})[tab]()}
 function remind(s){const L=[];evOn(s).forEach(e=>L.push(`📌 ${e.type}｜${e.title}${e.end&&e.end!=e.start?`（${e.start.slice(5)}~${e.end.slice(5)}）`:''}`));if(hol(s))L.push('🌿 '+hol(s));(S.xt[s]||[]).slice().sort((a,b)=>(a.tm||'99')<(b.tm||'99')?-1:1).forEach(x=>{if(x.t&&!x.done)L.push('📝 今日待辦｜'+(x.tm?x.tm+' ':'')+x.t)});Object.keys(S.xt).filter(d=>d<s).sort().forEach(d=>S.xt[d].forEach(x=>{if(x.t&&!x.done)L.push(`📝 前日待辦（${MD(d)}）｜${x.tm?x.tm+' ':''}${x.t}`)}));const cov=new Set();
 (isWk(s)&&!hol(s)?slots(s):customSlots(s)).forEach(({p})=>{const e=eff(s,p),g=S.log[s+'|'+p],n=notes(s,p),b=`${LB(p)} ${e.cls||e.subj||''}`;
 if(e.cls){const pv=prevOf(s,p,e.cls);if(pv)L.push(`📖 ${b}｜上堂進度：${pv[2]}`)}
